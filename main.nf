@@ -13,26 +13,48 @@ workflow {
         }
     }
 
-    // Sample input channel
+    // Validate the entire samplesheet before submitting tasks
     samples_ch = Channel
         .fromPath(params.input, checkIfExists: true)
         .splitCsv(header: true)
-        .map { row ->
+        .toList()
+        .map { rows ->
 
-            if (!row.sample || !row.cram || !row.crai) {
-                error "Invalid samplesheet row: ${row}"
+            if (rows.isEmpty()) {
+                error "Samplesheet contains no samples: ${params.input}"
             }
 
-            if (!(row.sample ==~ /[A-Za-z0-9_-]+/)) {
-                error "Invalid sample identifier: ${row.sample}"
+            def seen = new HashSet()
+            def validated = []
+
+            rows.each { row ->
+
+                if (!row.sample || !row.cram || !row.crai) {
+                    error "Invalid samplesheet row: ${row}"
+                }
+
+                if (!(row.sample ==~ /[A-Za-z0-9_-]+/)) {
+                    error "Invalid sample identifier: ${row.sample}"
+                }
+
+                if (!seen.add(row.sample)) {
+                    error "Duplicate sample identifier: ${row.sample}"
+                }
+
+                validated.add(
+                    tuple(
+                        row.sample,
+                        file(row.cram, checkIfExists: true),
+                        file(row.crai, checkIfExists: true)
+                    )
+                )
             }
 
-            tuple(
-                row.sample,
-                file(row.cram, checkIfExists: true),
-                file(row.crai, checkIfExists: true)
-            )
+            log.info "Samplesheet validated: ${validated.size()} samples"
+
+            return validated
         }
+        .flatMap { rows -> rows }
 
     // Shared reference inputs
     reference_ch = Channel.value(
