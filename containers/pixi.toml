@@ -1,0 +1,10 @@
+[workspace]
+name = "mitocn"
+channels = ["conda-forge", "bioconda"]
+platforms = ["linux-64"]
+version = "0.1.0"
+
+[dependencies]
+r-base = "==4.3.3"
+mosdepth = "==0.3.7"
+python = "==3.10.19"

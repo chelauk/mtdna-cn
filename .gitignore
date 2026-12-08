@@ -1,0 +1,15 @@
+# Python-generated files
+__pycache__/
+*.pyc
+
+# Pixi-generated environments
+.pixi/
+
+# Nextflow-generated files
+.nextflow/
+.nextflow.log*
+work/
+
+# Container images
+*.sif
+*.img
