@@ -83,14 +83,13 @@ def write_tsv(path, rows):
 def describe(values):
     return {
         "n": len(values),
-        "mean": statistics.mean(values),
-        "median": statistics.median(values),
-        "sd": statistics.stdev(values)
+        "mean": round(statistics.mean(values), 8),
+        "median": round(statistics.median(values), 8),
+        "sd": round(statistics.stdev(values), 8)
             if len(values) > 1 else None,
-        "min": min(values),
-        "max": max(values),
+        "min": round(min(values), 8),
+        "max": round(max(values), 8),
     }
-
 
 def main():
     parser = argparse.ArgumentParser()

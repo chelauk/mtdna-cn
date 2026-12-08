@@ -6,11 +6,11 @@ process MITOCN {
     memory '4 GB'
     time '1h'
 
+    container params.container
+
     input:
     tuple val(sample), path(cram), path(crai)
     tuple path(fasta), path(fai)
-    val mitocn_dir
-    val pixi_manifest
     val mitocn_commit
     val region
     val reference_build
@@ -33,18 +33,16 @@ process MITOCN {
 
     unset PYTHONPATH
 
+    MITOCN_DIR=/opt/mitoCN
     WORK_DIR=\$(pwd)
 
     # Verify upstream software identity
-    actual_commit=\$(git -C "${mitocn_dir}" rev-parse HEAD)
+    actual_commit=\$(git \
+        -c safe.directory=/opt/mitoCN \
+        -C "\$MITOCN_DIR" rev-parse HEAD)
 
     if [[ "\$actual_commit" != "${mitocn_commit}" ]]; then
         echo "Unexpected mitoCN Git commit" >&2
-        exit 1
-    fi
-
-    if [[ -n "\$(git -C "${mitocn_dir}" status --porcelain --untracked-files=no)" ]]; then
-        echo "mitoCN source has been modified" >&2
         exit 1
     fi
 
@@ -63,17 +61,15 @@ process MITOCN {
     ln -s "\$WORK_DIR/${fai}" \
         inputs/reference.fa.fai
 
-    # Run the original mitoCN implementation
-    pixi run --locked \
-        --manifest-path "${pixi_manifest}" \
-        bash "${mitocn_dir}/mitoCN.sh" \
-            -d "${mitocn_dir}" \
-            -k "${region}" \
-            -m "${mt_contig}" \
-            -v "${reference_build}" \
-            -f "\$WORK_DIR/inputs/${sample}.cram" \
-            -a "\$WORK_DIR/inputs/reference.fa" \
-            -o "\$WORK_DIR/results"
+    # Run the published implementation
+    bash "\$MITOCN_DIR/mitoCN.sh" \
+        -d "\$MITOCN_DIR" \
+        -k "${region}" \
+        -m "${mt_contig}" \
+        -v "${reference_build}" \
+        -f "\$WORK_DIR/inputs/${sample}.cram" \
+        -a "\$WORK_DIR/inputs/reference.fa" \
+        -o "\$WORK_DIR/results"
 
     # Validate expected output
     RESULT="results/${sample}/${sample}_${region}.mitoCN.txt"
@@ -83,22 +79,17 @@ process MITOCN {
     cp "\$RESULT" "${sample}.mitoCN.txt"
 
     # Record software versions
-    MOSDEPTH_VERSION=\$(pixi run --locked \
-        --manifest-path "${pixi_manifest}" \
-        mosdepth --version 2>&1 | grep '^mosdepth ')
-
-    R_VERSION=\$(pixi run --locked \
-        --manifest-path "${pixi_manifest}" \
-        Rscript --version 2>&1 | grep '^Rscript ')
+    MOSDEPTH_VERSION=\$(mosdepth --version 2>&1)
+    R_VERSION=\$(Rscript --version 2>&1)
 
     cat > versions.yml <<-END_VERSIONS
     "${task.process}":
-        mitoCN: "${mitocn_commit}"
+        mitoCN: "\$actual_commit"
         mosdepth: "\$MOSDEPTH_VERSION"
         R: "\$R_VERSION"
     END_VERSIONS
 
-    # Record analysis parameters
+    # Record analysis provenance
     cat > "${sample}.mitoCN.provenance.txt" <<-END_PROVENANCE
     sample=${sample}
     cram=${cram}
@@ -106,8 +97,7 @@ process MITOCN {
     fasta=${fasta}
     fai=${fai}
     mitocn_commit=\$actual_commit
-    mitocn_directory=${mitocn_dir}
-    pixi_manifest=${pixi_manifest}
+    container=${task.container}
     region=${region}
     reference_build=${reference_build}
     mitochondrial_contig=${mt_contig}

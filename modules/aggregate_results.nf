@@ -6,6 +6,8 @@ process AGGREGATE_RESULTS {
     memory '2 GB'
     time '15m'
 
+    container params.container
+
     input:
     path samplesheet
     path results

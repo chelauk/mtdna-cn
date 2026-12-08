@@ -7,7 +7,7 @@ workflow {
 
     // Validate required parameters
     for (param in ['input', 'fasta', 'fai',
-                   'mitocn_dir', 'pixi_manifest', 'outdir']) {
+                   'container', 'outdir']) {
         if (!params[param]) {
             error "Missing required parameter: --${param}"
         }
@@ -46,8 +46,6 @@ workflow {
     MITOCN(
         samples_ch,
         reference_ch,
-        params.mitocn_dir,
-        params.pixi_manifest,
         params.mitocn_commit,
         params.region,
         params.reference_build,
